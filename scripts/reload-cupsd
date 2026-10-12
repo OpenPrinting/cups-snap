@@ -1,6 +1,7 @@
 #! /bin/sh
 
-set -e -x
+set -e
+[ "$(snapctl get debug)" = true ] && set -x
 
 # Send HUP signal to CUPS
 echo "==> Sending HUP to CUPS"

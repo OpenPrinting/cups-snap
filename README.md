@@ -210,6 +210,13 @@ Log files you find in
 ```
 The CUPS Snap is set to debug mode by default, so you have verbose logs for CUPS (`error_log`), cups-browsed (`cups-browsed_log`, stand-alone and parallel mode), and cups-proxyd (`cups-proxyd_log`, proxy mode).
 
+To also trace the commands run by the Snap's daemon scripts (shell `set -x`, shown in `journalctl`), set the `debug` option and restart the Snap:
+```
+sudo snap set cups debug=true
+sudo snap restart cups
+```
+Set it back with `sudo snap set cups debug=false` (or `sudo snap unset cups debug`).
+
 
 ## What is planned/still missing?
 
