@@ -6,8 +6,13 @@ on:
     - cron: '9 7 * * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   update-snapcraft-yaml:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout this repo
