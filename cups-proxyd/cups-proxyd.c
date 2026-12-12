@@ -871,10 +871,18 @@ clone_system_queue_to_proxy (cups_dest_t *dest)
   num_options = 0;
   options = NULL;
 
-  /* Device URI: proxy://<system's CUPS socket>/<remote queue> */
-  httpAssembleURIf(HTTP_URI_CODING_ALL, device_uri, sizeof(device_uri),
-		   "proxy", NULL, system_cups_server, 0, "/%s",
-		   dest->name);
+  /* Device URI: proxy:///<system's CUPS socket>/<remote queue> for a
+     domain socket, proxy://<system's CUPS host>/<remote queue> otherwise.
+     The socket path must not go into the host field, CUPS 2.4.21 and
+     newer reject such URIs (GHSA-5v9q-84cf-2ww4) */
+  if (system_cups_server[0] == '/')
+    httpAssembleURIf(HTTP_URI_CODING_ALL, device_uri, sizeof(device_uri),
+		     "proxy", NULL, "", 0, "%s/%s",
+		     system_cups_server, dest->name);
+  else
+    httpAssembleURIf(HTTP_URI_CODING_ALL, device_uri, sizeof(device_uri),
+		     "proxy", NULL, system_cups_server, 0, "/%s",
+		     dest->name);
   num_options = cupsAddOption("device-uri", device_uri,
 			      num_options, &options);
   /* Option cups-proxyd=true, marking that we have created this queue */

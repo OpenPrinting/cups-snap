@@ -113,9 +113,23 @@ main(int  argc,				/* I - Number of command-line args */
       return (CUPS_BACKEND_STOP);
     }
 
-    /* Skip the leading '/' in the resource string */
-    system_queue = resource + 1;
-    
+    if (!system_cups_server[0]) {
+      /* proxy:///<system's CUPS socket>/<remote queue>, the queue name is
+	 the last path component, the socket path is everything before it */
+      p = strrchr(resource, '/');
+      if (p == resource || !p[1]) {
+	fprintf(stderr, "ERROR: Incorrect device URI syntax: %s\n",
+		device_uri);
+	return (CUPS_BACKEND_STOP);
+      }
+      *p = '\0';
+      snprintf(system_cups_server, sizeof(system_cups_server), "%s",
+	       resource);
+      system_queue = p + 1;
+    } else
+      /* Skip the leading '/' in the resource string */
+      system_queue = resource + 1;
+
     fprintf(stderr, "DEBUG: Received job to print on the printer %s on the system's CUPS server (%s).\n",
 	    system_queue, system_cups_server);
 
