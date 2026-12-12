@@ -257,7 +257,9 @@ run_standalone() {
 			cat "$IPPEVE_LOG" 2>/dev/null || true
 			return 1
 		fi
-		if cups.lpadmin -p "$QUEUE" -v "ipp://localhost:$IPPEVE_PORT/ipp/print" \
+		# 127.0.0.1, not localhost: since CUPS 2.4.21 ippeveprinter
+		# answers "Bad Host: header 'localhost'" with 400 Bad Request.
+		if cups.lpadmin -p "$QUEUE" -v "ipp://127.0.0.1:$IPPEVE_PORT/ipp/print" \
 				-m everywhere -E >/dev/null 2>&1; then
 			created=1; break
 		fi
