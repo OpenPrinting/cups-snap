@@ -521,6 +521,9 @@ parts:
       - --disable-mutool
       - --disable-universal-cups-filter
       - --enable-individual-cups-filters
+      # Take the CUPS directories from cups-config, not from the prefix of
+      # cups.pc, which snapcraft rewrites to the stage directory
+      - --with-cups-config=$CRAFT_STAGE/bin/cups-config
     build-environment:
       # To find the libraries built in this Snap
       - LD_LIBRARY_PATH: "${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$CRAFT_STAGE/usr/lib:$CRAFT_STAGE/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:$CRAFT_STAGE/lib"
