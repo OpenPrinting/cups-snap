@@ -366,10 +366,13 @@ parts:
   libcupsfilters:
     source: https://github.com/OpenPrinting/libcupsfilters
     source-type: git
-    source-tag: '2.2.1'
+    # Temporarily built from master, as the releases lack many fixes;
+    # go back to a release tag once one has them
+    # source-tag: '2.2.1'
     source-depth: 1
 # ext:updatesnap
 #   version-format:
+#     ignore: true
 #     lower-than: '3'
 #     no-9x-revisions: true
     plugin: autotools
@@ -381,21 +384,6 @@ parts:
       - --includedir=/include
       - --disable-avahi
       - --disable-mutool
-    override-pull: |
-      set -eux
-      # Do the actual pull task
-      craftctl default
-      # Patches for pdftopdf, to be removed on next upstream release of
-      # libcupsfilters: Do not add banner pages for "job-sheets=none,none"
-      # (https://github.com/OpenPrinting/cups-snap/issues/42) and do not fail
-      # on annotations without an appearance stream
-      patch -p1 < $CRAFT_PROJECT_DIR/patches/libcupsfilters-pdftopdf-annotations-without-appearance.patch
-      patch -p1 < $CRAFT_PROJECT_DIR/patches/libcupsfilters-pdftopdf-job-sheets-start-end.patch
-      # Patch for cfPDFPagesFP(), to be removed on next upstream release of
-      # libcupsfilters: Flush the temporary file before PDFio reads it, so
-      # that gstoraster does not fail on small PDFs with "Unexpected page
-      # count" (upstream commits e14bad40 and e7356ce1)
-      patch -p1 < $CRAFT_PROJECT_DIR/patches/libcupsfilters-pdf-flush-temp-file.patch
     build-environment:
       # To find the libraries built in this Snap
       - LD_LIBRARY_PATH: "${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$CRAFT_STAGE/usr/lib:$CRAFT_STAGE/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:$CRAFT_STAGE/lib"
@@ -452,10 +440,13 @@ parts:
   libppd:
     source: https://github.com/OpenPrinting/libppd
     source-type: git
-    source-tag: '2.1.1'
+    # Temporarily built from master, as the releases lack many fixes;
+    # go back to a release tag once one has them
+    # source-tag: '2.1.1'
     source-depth: 1
 # ext:updatesnap
 #   version-format:
+#     ignore: true
 #     lower-than: '3'
 #     no-9x-revisions: true
     plugin: autotools
@@ -511,10 +502,13 @@ parts:
   cups-filters:
     source: https://github.com/OpenPrinting/cups-filters.git
     source-type: git
-    source-tag: '2.0.1'
+    # Temporarily built from master, as the releases lack many fixes;
+    # go back to a release tag once one has them
+    # source-tag: '2.0.1'
     source-depth: 1
 # ext:updatesnap
 #   version-format:
+#     ignore: true
 #     lower-than: '3'
 #     no-9x-revisions: true
     plugin: autotools
@@ -527,12 +521,6 @@ parts:
       - --disable-mutool
       - --disable-universal-cups-filter
       - --enable-individual-cups-filters
-    override-pull: |
-      set -eux
-      # Do the actual pull task
-      craftctl default
-      # Patch to fix build with GCC 15, to be removed on next upstream release of cups-filters
-      patch -p1 < $CRAFT_PROJECT_DIR/patches/fix-gcc15-ftbfs.patch
     build-environment:
       # To find the libraries built in this Snap
       - LD_LIBRARY_PATH: "${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$CRAFT_STAGE/usr/lib:$CRAFT_STAGE/usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}:$CRAFT_STAGE/lib"
@@ -567,10 +555,13 @@ parts:
   cups-browsed:
     source: https://github.com/OpenPrinting/cups-browsed.git
     source-type: git
-    source-tag: '2.1.1'
+    # Temporarily built from master, as the releases lack many fixes;
+    # go back to a release tag once one has them
+    # source-tag: '2.1.1'
     source-depth: 1
 # ext:updatesnap
 #   version-format:
+#     ignore: true
 #     lower-than: '3'
 #     no-9x-revisions: true
     plugin: autotools
