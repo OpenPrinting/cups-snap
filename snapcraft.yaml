@@ -212,6 +212,12 @@ parts:
       # Longer timeout for Avahi resolving for cupsGetDests() API function, used
       # by "lpstat -l -e" (https://github.com/OpenPrinting/cups/issues/751)
       perl -p -i -e 's/(#\s*define\s+_CUPS_DNSSD_GET_DESTS\s+)250(\s+)/\1 1000\2/' cups/dest.c
+      # Patch for cupsRasterReadPixels()/cupsRasterWritePixels(), to be removed
+      # on next upstream release of CUPS: Allow several whole lines per call
+      # again, so that drivers like Canon UFR II and Epson ESC/P-R do not print
+      # black or blank pages (Issue #1857, upstream commits 5f21d07d9 and
+      # ba9769c83)
+      patch -p1 < $CRAFT_PROJECT_DIR/patches/cups-raster-read-write-whole-lines.patch
     build-packages:
       - perl-base
       - libapparmor-dev
