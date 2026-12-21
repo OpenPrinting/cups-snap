@@ -209,16 +209,18 @@ if [ ! -f $SNAP_COMMON/etc/cups/cupsd.conf ]; then
     #chmod 0640 $SNAP_COMMON/etc/cups/cupsd.conf
 fi
 
+# Write the edited configuration files to a temporary file first and
+# then rename it, so that a failed or interrupted write (full disk,
+# crash, power loss) cannot leave a truncated file behind (grep exits
+# with 1 if no line is left, 2 on errors)
 if [ "${PROXY_MODE}" = "YES" ]; then
     # Remove specifications where to listen from cupsd.conf
-    ( cat $SNAP_COMMON/etc/cups/cupsd.conf | grep -v Listen | grep -v Port > $SNAP_COMMON/etc/cups/cupsd.conf.new || true ) && \
+    ( grep -v -e Listen -e Port $SNAP_COMMON/etc/cups/cupsd.conf || [ $? -le 1 ] ) > $SNAP_COMMON/etc/cups/cupsd.conf.new && \
 	mv $SNAP_COMMON/etc/cups/cupsd.conf.new $SNAP_COMMON/etc/cups/cupsd.conf
 else
     # Set the port in cupsd.conf
-    ( cat $SNAP_COMMON/etc/cups/cupsd.conf | grep -v Listen | grep -v Port > $SNAP_COMMON/etc/cups/cupsd.conf.new || true ) && \
-	echo Port $PORT > $SNAP_COMMON/etc/cups/cupsd.conf && \
-	cat $SNAP_COMMON/etc/cups/cupsd.conf.new >> $SNAP_COMMON/etc/cups/cupsd.conf && \
-	rm -f $SNAP_COMMON/etc/cups/cupsd.conf.new
+    ( echo Port $PORT; grep -v -e Listen -e Port $SNAP_COMMON/etc/cups/cupsd.conf || [ $? -le 1 ] ) > $SNAP_COMMON/etc/cups/cupsd.conf.new && \
+	mv $SNAP_COMMON/etc/cups/cupsd.conf.new $SNAP_COMMON/etc/cups/cupsd.conf
 fi
 
 # If we stay with the standard domain socket as $DOMAINSOCKET we are in
@@ -238,17 +240,13 @@ else
 fi
 
 # Set the domain socket in cupsd.conf
-( cat $SNAP_COMMON/etc/cups/cupsd.conf | grep -v Listen > $SNAP_COMMON/etc/cups/cupsd.conf.new || true ) && \
-    echo $LISTENLINES > $SNAP_COMMON/etc/cups/cupsd.conf && \
-    cat $SNAP_COMMON/etc/cups/cupsd.conf.new >> $SNAP_COMMON/etc/cups/cupsd.conf && \
-    rm -f $SNAP_COMMON/etc/cups/cupsd.conf.new
+( echo $LISTENLINES; grep -v Listen $SNAP_COMMON/etc/cups/cupsd.conf || [ $? -le 1 ] ) > $SNAP_COMMON/etc/cups/cupsd.conf.new && \
+    mv $SNAP_COMMON/etc/cups/cupsd.conf.new $SNAP_COMMON/etc/cups/cupsd.conf
 
 # Set the domain socket in client.conf
 touch $SNAP_COMMON/etc/cups/client.conf
-( cat $SNAP_COMMON/etc/cups/client.conf | grep -v ServerName > $SNAP_COMMON/etc/cups/client.conf.new || true ) && \
-    echo ServerName $DOMAINSOCKET > $SNAP_COMMON/etc/cups/client.conf && \
-    cat $SNAP_COMMON/etc/cups/client.conf.new >> $SNAP_COMMON/etc/cups/client.conf && \
-    rm -f $SNAP_COMMON/etc/cups/client.conf.new
+( echo ServerName $DOMAINSOCKET; grep -v ServerName $SNAP_COMMON/etc/cups/client.conf || [ $? -le 1 ] ) > $SNAP_COMMON/etc/cups/client.conf.new && \
+    mv $SNAP_COMMON/etc/cups/client.conf.new $SNAP_COMMON/etc/cups/client.conf
 
 # Create snmp.conf if not already present
 if [ ! -f $SNAP_COMMON/etc/cups/snmp.conf ]; then
