@@ -735,6 +735,18 @@ clone_system_queue_to_proxy (cups_dest_t *dest)
   if (ptype && (atoi(ptype) & CUPS_PRINTER_DISCOVERED))
     is_temporary = 1;
   
+  /* A discovered printer which we have already cloned does not need
+     to be cloned again. Making the system's CUPS create the temporary
+     queue again on every update run would keep the queue there for
+     ever, as its removal by the system's CUPS triggers the next
+     update run. The proxy backend lets the system's CUPS create the
+     queue again when a job is sent to it. */
+  if (is_temporary && cupsArrayFind(proxy_printers, dest->name)) {
+    debug_printf("Discovered printer %s is already cloned to the proxy, skipping.\n",
+		 dest->name);
+    return (1);
+  }
+
   /* If the original queue is only created on-demand this call makes
      the system's CUPS actually create the queue so that we can grab
      the PPD. We discard the result of the call. */
@@ -892,6 +904,7 @@ clone_system_queue_to_proxy (cups_dest_t *dest)
   for (i = 0; i < dest->num_options; i ++) {
     debug_printf("   %s=%s\n", dest->options[i].name, dest->options[i].value);
     if (strcasecmp(dest->options[i].name, "printer-is-shared") &&
+	strcasecmp(dest->options[i].name, "printer-is-temporary") &&
 	strcasecmp(dest->options[i].name, "device-uri"))
       num_options = cupsAddOption(dest->options[i].name,
 				  dest->options[i].value,
