@@ -632,57 +632,6 @@ remove_queue_from_proxy (const char *name)
 }
 
 
-/* Remove a temporary queue from the system's CUPS. This is used when
-   our dummy connection has made the system's CUPS create a temporary
-   queue for a printer which turns out to be the system's CUPS echoing
-   its own shared printer. Such a queue only exists on the system's
-   CUPS, so it has to be removed there and not on the proxy */
-static int
-remove_temporary_queue_from_system (const char *name)
-{
-  http_t        *http;
-  char          uri[HTTP_MAX_URI];
-  ipp_t         *request;
-
-
-  if (terminating)
-    return (1);
-
-  debug_printf("Removing temporary queue %s from the system's CUPS.\n", name);
-
-  /* Connect to the system's CUPS daemon */
-  if ((http = http_connect_system()) == NULL) {
-    debug_printf("Could not connect to system's CUPS daemon.\n");
-    return (0);
-  }
-
-  /* Remove the CUPS queue */
-  request = ippNewRequest(CUPS_DELETE_PRINTER);
-
-  /* Printer URI: ipp://localhost/printers/<queue name> */
-  httpAssembleURIf(HTTP_URI_CODING_ALL, uri, sizeof(uri), "ipp", NULL,
-		   "localhost", 0, "/printers/%s", name);
-  ippAddString(request, IPP_TAG_OPERATION, IPP_TAG_URI,
-	       "printer-uri", NULL, uri);
-
-  /* Default user */
-  ippAddString(request, IPP_TAG_OPERATION, IPP_TAG_NAME,
-	       "requesting-user-name", NULL, cupsUser());
-
-  /* Do it */
-  ippDelete(cupsDoRequest(http, request, "/admin/"));
-
-  if (cupsLastError() > IPP_STATUS_OK_EVENTS_COMPLETE &&
-      cupsLastError() != IPP_STATUS_ERROR_NOT_FOUND) {
-    debug_printf("Unable to remove temporary queue from the system's CUPS! (%s)\n",
-		 cupsLastErrorString());
-    return (0);
-  }
-
-  return (1);
-}
-
-
 /* Create a queue on the proxy CUPS daemon which resembles the given
    queue from the system's CUPS. Having the same PPD (but without
    filter definitions) and basic properties of the system's queue
@@ -747,34 +696,40 @@ clone_system_queue_to_proxy (cups_dest_t *dest)
     return (1);
   }
 
-  /* If the original queue is only created on-demand this call makes
-     the system's CUPS actually create the queue so that we can grab
-     the PPD. We discard the result of the call. */
-  if (is_temporary) {
-    debug_printf("Establishing dummy connection to make the system's CUPS create the temporary queue.\n");
-    cups_dinfo_t *dinfo = cupsCopyDestInfo(http, dest);
-    if (dinfo == NULL) {
-      debug_printf("Unable to connect to destination and/or to create the temporary queue, not able to clone this printer\n");
-      return(0);
-    } else {
-      debug_printf("Temporary queue created.\n");
-      cupsFreeDestInfo(dinfo);
-      /* Check whether this queue, if temporary, is of CUPS echoing its own
-	 shared printer as discovered printer  and skip such useless queues */
-      p = 0;
-      val = cupsGetOption("device-uri", dest->num_options, dest->options);
-      if (val && !strncasecmp(val, "ipp", 3) &&
-	  (strcasestr(val, "/printers/") || strcasestr(val, "/classes/"))) {
-	if (gethostname(buf, sizeof(buf) - 1))
-	  buf[0] = '\0';
-	p = ippPort();
-	httpSeparateURI(HTTP_URI_CODING_ALL, val,
-			scheme, sizeof(scheme) - 1,
-			username, sizeof(username) - 1,
-			host, sizeof(host) - 1,
-			&port,
-			resource, sizeof(resource) - 1);
-      }
+  /* Check whether this is the system's CUPS echoing its own shared printer
+     as discovered printer and skip such useless queues. Do this before the
+     dummy connection below, as removing a temporary queue created for the
+     echo would trigger the next update run, which would create it again.
+     An already existing temporary queue is left for the system's CUPS to
+     remove when it is not used any more. */
+  val = cupsGetOption("printer-is-temporary", dest->num_options,
+		      dest->options);
+  if (is_temporary || (val && !strcasecmp(val, "true"))) {
+    /* Resolve the DNS-SD-based device URI, without connecting to the printer
+       and without making the system's CUPS create the temporary queue */
+    httpClose(cupsConnectDest(dest,
+			      CUPS_DEST_FLAGS_DEVICE |
+			      CUPS_DEST_FLAGS_UNCONNECTED,
+			      5000, NULL, resource, sizeof(resource),
+			      NULL, NULL));
+    p = 0;
+    val = cupsGetOption("device-uri", dest->num_options, dest->options);
+    if (is_temporary && val && strstr(val, "._tcp")) {
+      debug_printf("Unable to resolve the URI %s, not able to clone this printer\n",
+		   val);
+      return (0);
+    }
+    if (val && !strncasecmp(val, "ipp", 3) &&
+	(strcasestr(val, "/printers/") || strcasestr(val, "/classes/"))) {
+      if (gethostname(buf, sizeof(buf) - 1))
+	buf[0] = '\0';
+      p = ippPort();
+      httpSeparateURI(HTTP_URI_CODING_ALL, val,
+		      scheme, sizeof(scheme) - 1,
+		      username, sizeof(username) - 1,
+		      host, sizeof(host) - 1,
+		      &port,
+		      resource, sizeof(resource) - 1);
     }
     if (p &&
 	(!strcasecmp(scheme, "ipp") || !strcasecmp(scheme, "ipps")) &&
@@ -794,9 +749,23 @@ clone_system_queue_to_proxy (cups_dest_t *dest)
 	     strcasecmp(host + 9, ".local.") == 0)))))) {
       debug_printf("The queue %s is a shared printer of the system's CUPS echoed as a printer discovered by the system's CUPS, skipping/removing!\n",
 		   dest->name);
-      remove_temporary_queue_from_system(dest->name);
       remove_queue_from_proxy(dest->name);
       return (1);
+    }
+  }
+
+  /* If the original queue is only created on-demand this call makes
+     the system's CUPS actually create the queue so that we can grab
+     the PPD. We discard the result of the call. */
+  if (is_temporary) {
+    debug_printf("Establishing dummy connection to make the system's CUPS create the temporary queue.\n");
+    cups_dinfo_t *dinfo = cupsCopyDestInfo(http, dest);
+    if (dinfo == NULL) {
+      debug_printf("Unable to connect to destination and/or to create the temporary queue, not able to clone this printer\n");
+      return(0);
+    } else {
+      debug_printf("Temporary queue created.\n");
+      cupsFreeDestInfo(dinfo);
     }
   }
 
