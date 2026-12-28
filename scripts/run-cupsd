@@ -38,6 +38,19 @@ done
 mkdir -p $TMPDIR
 chown -R root.root $TMPDIR
 chmod -R 1777 $TMPDIR
+
+# cupsd cannot run its filters and backends without the user and group
+# "snap_daemon", and it does not accept root for them. In a container
+# whose ID map does not include the UID/GID 584788 all chown calls to
+# "snap_daemon" fail, so stop here with an explanation.
+TESTFILE=$TMPDIR/testfile
+touch $TESTFILE
+if ! chown snap_daemon:snap_daemon $TESTFILE; then
+    echo "ERROR: Cannot use the user and group \"snap_daemon\" (UID/GID 584788). If this is a container, its UID/GID map has to include this ID. Not starting cupsd." >&2
+    exit 1
+fi
+rm -f $TESTFILE
+
 mkdir -p $CUPSTMPDIR
 chown -R root.snap_daemon $CUPSTMPDIR
 chmod -R 1770 $CUPSTMPDIR
@@ -48,12 +61,11 @@ chmod -R 1770 $CUPSTMPDIR
 #export CUPS_DEBUG_LOG=$SNAP_DATA/var/log/debug_log
 #export CUPS_DEBUG_LEVEL=99
 
-# Check whether the user and group "snap_daemon" for filters and
-# backends exist and the Snap is allowed to use it and only if not run
-# filters and backends as root. Note that in a Snap you can only use
-# the user "snap_daemon" (UID 584788) for processes which should drop
-# the root privileges (daemons or auxiliary processes of daemons, here
-# filters and backends). The CUPS user "lp" cannot be used.
+# Run filters and backends as the user and group "snap_daemon", checked
+# above. Note that in a Snap you can only use the user "snap_daemon"
+# (UID 584788) for processes which should drop the root privileges
+# (daemons or auxiliary processes of daemons, here filters and
+# backends). The CUPS user "lp" cannot be used.
 # See https://forum.snapcraft.io/t/system-usernames/
 # Also check the existence of the "lpadmin" group. Members of this
 # group are allowed to do administrative CUPS tasks, like creating
@@ -63,21 +75,9 @@ chmod -R 1770 $CUPSTMPDIR
 # exist. On Ubuntu distributions the first user created is in both
 # "adm" and "lpadmin" groups.
 CUPSUSER=snap_daemon
-ALTCUPSUSER=root
 CUPSGROUP=snap_daemon
-ALTCUPSGROUP=root
 CUPSSYSTEMGROUP=lpadmin
 ALTCUPSSYSTEMGROUP=adm
-
-TESTFILE=$TMPDIR/testfile
-touch $TESTFILE
-if ! chown $CUPSUSER $TESTFILE; then
-    CUPSUSER=$ALTCUPSUSER;
-fi
-if ! chgrp $CUPSGROUP $TESTFILE; then
-    CUPSGROUP=$ALTCUPSGROUP;
-fi
-rm -f $TESTFILE
 
 if ! getent group $CUPSSYSTEMGROUP >/dev/null 2>&1; then
     CUPSSYSTEMGROUP=$ALTCUPSSYSTEMGROUP;
