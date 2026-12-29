@@ -59,7 +59,7 @@ jobs:
         run: |
           # We need QEMU to run RISC-V binaries on this x86_64 GitHub runner
           sudo apt-get update
-          sudo apt-get install -y qemu-user-static squashfs-tools
+          sudo apt-get install -y qemu-user squashfs-tools
 
       - name: Unpack and smoke test (riscv64, emulated)
         if: steps.snap-info.outputs.available == 'true'
@@ -68,6 +68,6 @@ jobs:
           # snapd cannot run a full RISC-V system daemon under emulation, so we
           # unpack the snap and run its bundled binaries through qemu-user.  This
           # uses the same helper as the armhf leg in build.yml.
-          sh tests/smoke-unpacked.sh cups_riscv64.snap qemu-riscv64-static
+          sh tests/smoke-unpacked.sh cups_riscv64.snap qemu-riscv64
           echo "::notice::The RISC-V Snap (Version: ${{ steps.snap-info.outputs.version }}) was downloaded from Edge and smoke tested!"
 

@@ -170,9 +170,9 @@ jobs:
           # armhf snap and run its bundled binaries through qemu-user instead of
           # the full daemon-level print-through (that runs on the native legs).
           sudo apt-get update
-          sudo apt-get install -y qemu-user-static squashfs-tools
+          sudo apt-get install -y qemu-user squashfs-tools
           SNAP_FILE="$(ls ./*.snap | head -1)"
-          sh tests/smoke-unpacked.sh "${SNAP_FILE}" qemu-arm-static
+          sh tests/smoke-unpacked.sh "${SNAP_FILE}" qemu-arm
 
       - name: Upload CUPS snap artifact
         if: steps.check-secrets.outputs.available == 'true'
